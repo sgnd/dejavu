@@ -1,9 +1,12 @@
-# dejavu
+# Dejavu
 
 [![Test](https://github.com/sgnd/dejavu/actions/workflows/test.yml/badge.svg)](https://github.com/sgnd/dejavu/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 Hand a server system over to your client, with every document they need, in one go.
+
+> [!IMPORTANT]
+> The install command installs the newest release, which is behind this page. It does not yet have the changes that [CHANGELOG.md](CHANGELOG.md) lists under `Unreleased` and `1.1.0`, among them: documents in English only, the rule that the agent never opens `config.yml`, the automatic install of missing tools, and the provenance check in `install.sh`. [Safety](#safety) says what the newest release does.
 
 You built a system for a client with [ansibro](https://github.com/sgnd/ansibro). Now you hand it over. Ask your [AI agent](#words-used-here):
 
@@ -22,18 +25,18 @@ See an example: the sample PDFs on the [latest release](https://github.com/sgnd/
 
 ## How it works
 
-dejavu is a [skill](#words-used-here): instructions and a small program that your AI agent uses. It does not invent anything:
+Dejavu is a [skill](#words-used-here): instructions and a small program that your AI agent uses. It does not invent anything:
 
 - **The facts come from ansibro itself**: its settings, its own code and its own list of apps. So the server names, addresses, apps, versions and the backup plan in the documents are the ones that were installed.
 - **What ansibro cannot know, the agent asks you**: the client's name, who signs, the certificate number, how the passwords travel. Your answers go into one file, `handover.yml`.
-- **The passwords never reach a document or the agent.** dejavu puts them straight into the locked file. Before anything is saved, it searches every document for every password; if it finds one, it stops. The agent never opens ansibro's settings file (`config.yml`), which holds passwords too: dejavu changes the one setting it may change (the allowed IP addresses) itself.
+- **The passwords never reach a document or the agent.** Dejavu puts them straight into the locked file. Before anything is saved, it searches every document except the PDFs for every password; if it finds one, it stops. The agent is told never to open the files that hold them.
 
 It uses tools that already exist: [pandoc](https://pandoc.org) and [Typst](https://typst.app) make the PDFs, [d2](https://d2lang.com) draws the diagrams, and [KeePassXC](https://keepassxc.org) makes the locked file.
 
 ## Requirements
 
 - The computer that installed the system with ansibro (macOS or Linux), and the ansibro folder on it. That folder holds the passwords, in `state/`.
-- ansibro 1.2 or 1.3. It is tested with the 1.2 release and with ansibro main (1.3); with a newer ansibro dejavu warns `ansibro-untested-version`, and the documents are still made.
+- ansibro 1.2 or newer. The newest release of Dejavu is tested with ansibro 1.2.0 only. With ansibro 1.3 it gives no version warning. It does not know the Kong admin key (Docker Swarm): it warns `unknown-secret` and puts the key in the Internal group of the locked file under its file name.
 - An AI agent: Claude Code, Codex, Gemini CLI or another one that reads skills.
 - [KeePassXC](https://keepassxc.org/download/) and [mise](https://mise.jdx.dev). When they are missing, the agent asks, then installs what needs no admin rights: mise in your home folder (it downloads pandoc, Typst and d2), and on a Mac with Homebrew also KeePassXC. On Linux, it gives you the command for KeePassXC (it needs your password).
 - With encrypted state (`state.age`), also [age](https://github.com/FiloSottile/age). On a Mac with Homebrew the agent installs it too.
@@ -52,12 +55,11 @@ It checks the download against the release's SHA-256 sum. When the [GitHub CLI](
 
 ### Install one exact version
 
-To know exactly what you install, pick a version on the [releases page](https://github.com/sgnd/dejavu/releases), check its installer, and run it for that version only:
+To know exactly what you install, pick a version on the [releases page](https://github.com/sgnd/dejavu/releases), and run its installer for that version only:
 
 ```bash
-v=1.1.0   # the version you want
+v=X.Y.Z   # the version you want, from the releases page
 curl -fsSLO "https://github.com/sgnd/dejavu/releases/download/v$v/install.sh"
-gh attestation verify install.sh --repo sgnd/dejavu   # optional, with the GitHub CLI: from 1.1.0 on
 DEJAVU_DOWNLOAD_URL="https://github.com/sgnd/dejavu/releases/download/v$v" sh install.sh
 ```
 
@@ -83,17 +85,19 @@ When something stops, every message has an id, and [the troubleshooting guide](s
 
 1. **Send the PDFs** by email or a shared folder.
 2. **Give the locked file** (`.kdbx`) on another way: for example on a USB stick, in person.
-3. **Say its passphrase** (7 words) by phone or in person to the person named in the handover certificate, never in the same message as the file. You read it in your own terminal; the agent tells you the command. dejavu shows it only in a real terminal, after you type yes, so it does not reach the agent by accident. This is a guard against mistakes, not a lock: a program running on your account could still read it.
+3. **Say its passphrase** (7 words) by phone or in person to the person named in the handover certificate, never in the same message as the file. You read it in your own terminal; the agent tells you the command. Dejavu shows it only in a real terminal, so it does not reach the agent by accident. This is a guard against mistakes, not a lock: a program running on your account could still read it.
 4. **Print the handover certificate**, go through its acceptance checklist (Annex 1) together with the client, and sign.
 5. The client changes every password within the agreed days. The technical documentation says how for each one.
 
 ## Safety
 
-- No password, key or token is ever in a document, a diagram or `handover.yml`. Every build searches all of them, also where Markdown, Typst or YAML wrote a password with escapes, and the text of the PDFs when `pdftotext` is installed. When it finds one, it stops and deletes its files.
-- Passwords go only into the locked file. dejavu never puts them on screen or in the agent's conversation, and the agent is told never to open the files that hold them, `config.yml` included.
-- When several configs share one `state/` folder, the final build stops: the locked file would hold the other systems' passwords too. It goes on only when you confirm that every password there may go to this client.
+This is what the newest release, v1.0.0, does. It does less than `main`.
+
+- Every build searches the generated text files and `handover.yml` for the passwords, keys and tokens. When it finds one, it stops and deletes the files of that run. It does not search the text of the PDFs, and it can miss a password that a file wrote with escapes.
+- Passwords go into the locked file. The agent is told never to open the files that hold them, and the passphrase is shown only in a real terminal. This is a guard against mistakes, not a lock.
+- **When several configs share one `state/` folder, v1.0.0 does not stop the final build.** It warns `shared-state` and goes on, and the locked file then holds the other systems' passwords too. Before you give the file to a client, make sure every password in it may go to that client.
 - The output folder must be outside any git repository, so the locked file is never committed by mistake.
-- When ansibro keeps its passwords encrypted (`state.age`), dejavu reads them into memory, and keeps the passphrase there too. Only `check` opens `state/` on disk while ansibro's test runs, and closes it again.
+- When ansibro keeps its passwords encrypted (`state.age`), Dejavu reads them into memory, and keeps the passphrase there too. `state/` is opened on disk only while `check` runs ansibro's test and while a new passphrase is written, and closed again.
 
 See [SECURITY.md](SECURITY.md) to report a problem.
 
@@ -101,7 +105,7 @@ See [SECURITY.md](SECURITY.md) to report a problem.
 
 - **AI agent**: an AI assistant that can run commands on your computer for you, like Claude Code, Codex or Gemini CLI.
 - **Skill**: a folder of instructions that teaches an AI agent a task. The agent reads it when the task comes up.
-- **ansibro**: the tool that set up the servers and apps. dejavu reads what it did.
+- **ansibro**: the tool that set up the servers and apps. Dejavu reads what it did.
 - **Handover certificate**: the Handover and Acceptance Certificate, the signed record that a job was handed over and received.
 - **Terminal**: the window where you type commands. On a Mac: the Terminal app. On Windows: PowerShell. On Linux: Terminal or a similar app.
 - **SSH**: a safe way to log in to a server from your laptop, with a key file instead of a password.
@@ -117,14 +121,14 @@ For developers and the curious. How the code is built, and how to test it: [CONT
 | --- | --- |
 | `skills/dejavu/SKILL.md` | What the agent does, step by step, and what it must never do. |
 | `skills/dejavu/scripts/handover.py` | The program: reads the facts, writes the documents, makes the locked file and the PDFs. |
-| `skills/dejavu/assets/` | The document templates, the page layout, and `apps.yml`: what dejavu knows about each ansibro app. |
+| `skills/dejavu/assets/` | The document templates, the page layout, and `apps.yml`: what Dejavu knows about each ansibro app. |
 | `skills/dejavu/references/` | The interview questions, and every message with its fix. |
 | `install.sh` | The installer. |
 | `tests/` | The tests: five test systems with fake passwords. |
 
 ## Before 1.0: a package manager
 
-Versions 0.1.0 to 0.3.1 of dejavu were a different tool: a package manager for AI agents. It is retired. Version 0.3.1 keeps working, and its [release](https://github.com/sgnd/dejavu/releases/tag/v0.3.1) and code stay available. To remove it:
+Versions 0.1.0 to 0.3.1 of Dejavu were a different tool: a package manager for AI agents. It is retired. Version 0.3.1 keeps working, and its [release](https://github.com/sgnd/dejavu/releases/tag/v0.3.1) and code stay available. To remove it:
 
 - The tools it installed stay. Manage them with `mise` (`mise ls`, `mise upgrade`) or your system's package manager.
 - Delete `~/.local/bin/dejavu`. Running `install.sh` above replaces its old skill with the new one.
